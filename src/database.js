@@ -123,8 +123,12 @@ export async function initialize() {
             );
           }
           await tx.query(
-            "UPDATE users SET password_hash=$1,failed_attempts=0 WHERE username=$2 AND role=$3",
-            [await bcrypt.hash(password, 10), username, role],
+            "INSERT INTO roles(name) VALUES($1) ON CONFLICT(name) DO NOTHING",
+            [role],
+          );
+          await tx.query(
+            "INSERT INTO users(username,role,password_hash,failed_attempts) VALUES($1,$2,$3,0) ON CONFLICT(username) DO UPDATE SET role=EXCLUDED.role,password_hash=EXCLUDED.password_hash,failed_attempts=0",
+            [username, role, await bcrypt.hash(password, 10)],
           );
         }
       }

@@ -65,6 +65,30 @@ app.post("/api/auth/login", async (req, res) => {
     password.length > 256
   )
     throw error(400, "Enter your username and password.");
+
+  // Recovery for demo logins: if the submitted password matches the Vercel
+  // secret, upsert its hash before checking the session table. This avoids
+  // stale/missing demo hashes on recycled or separately initialized instances.
+  const demoRole = {
+    officer_demo: "Officer",
+    manager_demo: "Manager",
+    admin_demo: "Admin",
+  }[username];
+  if (demoRole) {
+    const configuredPassword =
+      process.env["INITIAL_" + demoRole.toUpperCase() + "_PASSWORD"];
+    if (configuredPassword && password === configuredPassword) {
+      await db.query(
+        "INSERT INTO roles(name) VALUES($1) ON CONFLICT(name) DO NOTHING",
+        [demoRole],
+      );
+      await db.query(
+        "INSERT INTO users(username,role,password_hash,failed_attempts) VALUES($1,$2,$3,0) ON CONFLICT(username) DO UPDATE SET role=EXCLUDED.role,password_hash=EXCLUDED.password_hash,failed_attempts=0",
+        [username, demoRole, await bcrypt.hash(configuredPassword, 10)],
+      );
+    }
+  }
+
   const result = await db.transaction(async (tx) => {
     const u = (
       await tx.query("SELECT * FROM users WHERE username=$1 FOR UPDATE", [
