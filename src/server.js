@@ -15,13 +15,15 @@ import {
   folder,
 } from "./database.js";
 await initialize();
-await build({
-  entryPoints: ["src/app.jsx"],
-  bundle: true,
-  minify: true,
-  outfile: "public/app.js",
-  define: { "process.env.NODE_ENV": '"production"' },
-});
+if (process.env.VERCEL !== "1") {
+  await build({
+    entryPoints: ["src/app.jsx"],
+    bundle: true,
+    minify: true,
+    outfile: "public/app.js",
+    define: { "process.env.NODE_ENV": '"production"' },
+  });
+}
 const app = express(),
   cookie = "vault_session";
 const error = (status, message) =>
@@ -578,24 +580,30 @@ app.use((e, req, res, next) => {
             : e.message,
     });
 });
-const server = app.listen(
-  Number(process.env.PORT || 3000),
-  process.env.HOST || "127.0.0.1",
-  () =>
-    console.log(
-      "ProfileVault ready at http://" +
-        server.address().address +
-        ":" +
-        server.address().port +
-        " | Demo credentials: " +
-        folder +
-        "/demo-accounts.txt",
-    ),
-);
-for (const signal of ["SIGINT", "SIGTERM"])
-  process.on(signal, () =>
-    server.close(async () => {
-      await db.close();
-      process.exit(0);
-    }),
+// Vercel detects the exported Express app and serves it as a function.
+export default app;
+
+// Keep the regular listener for local development.
+if (process.env.VERCEL !== "1") {
+  const server = app.listen(
+    Number(process.env.PORT || 3000),
+    process.env.HOST || "127.0.0.1",
+    () =>
+      console.log(
+        "ProfileVault ready at http://" +
+          server.address().address +
+          ":" +
+          server.address().port +
+          " | Demo credentials: " +
+          folder +
+          "/demo-accounts.txt",
+      ),
   );
+  for (const signal of ["SIGINT", "SIGTERM"])
+    process.on(signal, () =>
+      server.close(async () => {
+        await db.close();
+        process.exit(0);
+      }),
+    );
+}

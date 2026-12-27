@@ -7,8 +7,10 @@ import path from "node:path";
 import { randomBytes, createCipheriv, createDecipheriv } from "node:crypto";
 
 export const folder = path.resolve(process.env.VAULT_DIR || "data");
-fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
-if (!process.env.DATABASE_URL) await lockLocal(folder);
+if (!process.env.DATABASE_URL) {
+  fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
+  await lockLocal(folder);
+}
 function installKey() {
   const filename = path.join(folder, "vault.key");
   if (!fs.existsSync(filename)) {
@@ -43,7 +45,14 @@ export function open(value) {
   );
 }
 function external(url) {
-  const pool = new pg.Pool({ connectionString: url });
+  // Serverless functions should use one application-side connection per warm instance.
+  const pool = new pg.Pool({
+    connectionString: url,
+    max: Number(process.env.PGPOOL_MAX || 1),
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 10_000,
+    keepAlive: true,
+  });
   return {
     query: pool.query.bind(pool),
     exec: pool.query.bind(pool),
@@ -86,9 +95,11 @@ export const positions = [
 export const types = ["Full-Time", "Part-Time", "Visiting"];
 export const roles = ["Officer", "Manager", "Admin"];
 export async function initialize() {
-  await db.exec(
-    fs.readFileSync(new URL("./schema.sql", import.meta.url), "utf8"),
-  );
+  if (process.env.SKIP_SCHEMA_INIT !== "true") {
+    await db.exec(
+      fs.readFileSync(new URL("./schema.sql", import.meta.url), "utf8"),
+    );
+  }
   await db.transaction(async (tx) => {
     await tx.query("LOCK TABLE users IN EXCLUSIVE MODE");
     if ((await tx.query("SELECT username FROM users LIMIT 1")).rows.length)
@@ -103,8 +114,21 @@ export async function initialize() {
     }
     const credentials = [];
     for (const role of roles) {
-      const username = role.toLowerCase() + "_demo",
-        password = randomBytes(12).toString("base64url");
+      const username = role.toLowerCase() + "_demo";
+      const passwordEnv = "INITIAL_" + role.toUpperCase() + "_PASSWORD";
+      const password =
+        process.env.VERCEL === "1"
+          ? process.env[passwordEnv]
+          : randomBytes(18).toString("base64url");
+      if (
+        typeof password !== "string" ||
+        password.length < 12 ||
+        Buffer.byteLength(password) > 72
+      ) {
+        throw Error(
+          `Set ${passwordEnv} to a password of 12–72 bytes before first production launch.`,
+        );
+      }
       await tx.query(
         "INSERT INTO users(username,role,password_hash) VALUES($1,$2,$3)",
         [username, role, await bcrypt.hash(password, 10)],
@@ -144,10 +168,14 @@ export async function initialize() {
         ],
       );
     }
-    fs.writeFileSync(
-      path.join(folder, "demo-accounts.txt"),
-      credentials.join("\n") + "\n",
-      { mode: 0o600 },
-    );
+    // Local demo credentials are stored with restrictive file permissions.
+    // Production passwords remain in Vercel's encrypted environment variables.
+    if (process.env.VERCEL !== "1") {
+      fs.writeFileSync(
+        path.join(folder, "demo-accounts.txt"),
+        credentials.join("\n") + "\n",
+        { mode: 0o600 },
+      );
+    }
   });
 }
