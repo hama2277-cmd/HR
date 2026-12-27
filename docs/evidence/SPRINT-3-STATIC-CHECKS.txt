@@ -1,0 +1,25 @@
+Sprint 3 source checks performed in the editing environment
+Date: 2026-12-27
+
+PASS: node --check src/server.js
+PASS: node --check src/database.js
+PASS: node --check test/workflow.test.js
+PASS: tsc --allowJs --checkJs false --jsx preserve --noEmit --noResolve --skipLibCheck src/app.jsx
+       Note: parser/syntax check only; not a frontend bundle or type test.
+
+NOT VERIFIED: npm ci did not finish before the command timeout.
+NOT VERIFIED: npm test, esbuild output and manual browser workflow.
+NOT CAPTURED: real stakeholder feedback and browser screenshots.
+
+Before submission run:
+  npm ci
+  npm test
+  npm start
+
+Record the actual results in docs/SPRINT-3-TEST-LOG.md.
+
+Additional test execution attempt:
+  npm test
+Result: did not start test cases because the incomplete dependency installation could not resolve @electric-sql/pglite. The suite did not pass or fail individual assertions; it could not execute.
+  npm ci --no-audit --no-fund
+Result: command timed out again. Re-run on a machine/network where npm dependencies can be downloaded.
