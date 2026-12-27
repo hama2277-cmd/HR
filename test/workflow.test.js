@@ -211,8 +211,9 @@ test("directory, privacy, authentication, audit and recovery", async (t) => {
   assert.equal(managerFeedback.v[0].role, "Officer");
   assert.equal(managerFeedback.v[0].submitted_by, undefined);
   assert.equal((await req("feedback", "POST", { workflow: "Manager review", rating: 5, comment: "The manager review queue is easy to understand." }, admin)).s, 403);
-  assert.equal((await req("admin/users", "POST", { username: "other_officer", role: "Officer", password: "AnotherSecurePass123" }, admin)).s, 201);
-  const otherOfficer = (await login("other_officer", "AnotherSecurePass123")).cookie;
+  assert.equal((await req("admin/users", "POST", { username: "short_pass", role: "Officer", password: "Short1234" }, admin)).s, 400);
+  assert.equal((await req("admin/users", "POST", { username: "other_officer", role: "Officer", password: "Other12345" }, admin)).s, 201);
+  const otherOfficer = (await login("other_officer", "Other12345")).cookie;
   assert.equal((await req("change-requests", "GET", null, otherOfficer)).v.length, 0);
   assert.equal((await req("change-requests/summary", "GET", null, otherOfficer)).v.Pending, 0);
   assert.equal((await req(`change-requests/${requestId}/review`, "POST", { decision: "Approved", decision_note: "Checked against the synthetic department record." }, manager)).s, 200);

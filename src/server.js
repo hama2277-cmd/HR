@@ -534,10 +534,10 @@ app.post("/api/admin/users", allow("Admin"), async (req, res) => {
     !/^[a-z][a-z0-9_]{2,31}$/.test(username || "") ||
     !roles.includes(role) ||
     typeof password !== "string" ||
-    password.length < 12 ||
+    password.length < 10 ||
     Buffer.byteLength(password) > 72
   )
-    throw error(400, "Use a valid username, role and a 12–72 byte password.");
+    throw error(400, "Use a valid username, role and a 10–72 byte password.");
   await db.query(
     "INSERT INTO users(username,role,password_hash) VALUES($1,$2,$3)",
     [username, role, await bcrypt.hash(password, 10)],

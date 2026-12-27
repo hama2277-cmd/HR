@@ -102,8 +102,34 @@ export async function initialize() {
   }
   await db.transaction(async (tx) => {
     await tx.query("LOCK TABLE users IN EXCLUSIVE MODE");
-    if ((await tx.query("SELECT username FROM users LIMIT 1")).rows.length)
+    const existingUsers = (
+      await tx.query("SELECT username FROM users LIMIT 1")
+    ).rows.length > 0;
+    if (existingUsers) {
+      // On Vercel, optionally synchronize the three demo accounts from encrypted
+      // environment variables. This also clears failed-login lockouts after a reset.
+      if (process.env.VERCEL === "1" && process.env.SYNC_DEMO_PASSWORDS === "true") {
+        for (const role of roles) {
+          const username = role.toLowerCase() + "_demo";
+          const passwordEnv = "INITIAL_" + role.toUpperCase() + "_PASSWORD";
+          const password = process.env[passwordEnv];
+          if (
+            typeof password !== "string" ||
+            password.length < 10 ||
+            Buffer.byteLength(password) > 72
+          ) {
+            throw Error(
+              `Set ${passwordEnv} to a password of 10–72 bytes.`,
+            );
+          }
+          await tx.query(
+            "UPDATE users SET password_hash=$1,failed_attempts=0 WHERE username=$2 AND role=$3",
+            [await bcrypt.hash(password, 10), username, role],
+          );
+        }
+      }
       return;
+    }
     for (const [table, values] of [
       ["departments", departments],
       ["positions", positions],
@@ -122,11 +148,11 @@ export async function initialize() {
           : randomBytes(18).toString("base64url");
       if (
         typeof password !== "string" ||
-        password.length < 12 ||
+        password.length < 10 ||
         Buffer.byteLength(password) > 72
       ) {
         throw Error(
-          `Set ${passwordEnv} to a password of 12–72 bytes before first production launch.`,
+          `Set ${passwordEnv} to a password of 10–72 bytes before first production launch.`,
         );
       }
       await tx.query(

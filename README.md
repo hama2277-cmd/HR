@@ -93,7 +93,7 @@ The dedicated Supabase project uses PostgreSQL. Its migration is stored at `supa
 In Vercel Project Settings → Environment Variables, configure:
 - `DATABASE_URL`: paste the Supabase **Transaction pooler** URI (port 6543) from the Supabase Connect dialog. Use the pooler's displayed host and username, and replace the password placeholder with the database password. Add `sslmode=require`. Store as Sensitive.
 - `VAULT_KEY`: fixed base64-encoded 32-byte key (already provisioned as a Vercel secret for the team demo). Do not rotate it after encrypted values exist.
-- `INITIAL_OFFICER_PASSWORD`, `INITIAL_MANAGER_PASSWORD`, `INITIAL_ADMIN_PASSWORD`: separate 12–72 byte initial demo passwords (already provisioned as Vercel secrets).
+- `INITIAL_OFFICER_PASSWORD`, `INITIAL_MANAGER_PASSWORD`, `INITIAL_ADMIN_PASSWORD`: separate 10–72 byte initial demo passwords (stored as Vercel Sensitive environment variables).
 - `SKIP_SCHEMA_INIT=true`: set only after applying the Supabase migration above; the migration creates the production schema.
 - `COOKIE_SECURE=true`, `PGPOOL_MAX=1`.
 
