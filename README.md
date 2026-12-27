@@ -83,3 +83,20 @@ Run `npm ci` and then `npm test` from the project root on the submission machine
 
 The Sprint 2 and Sprint 3 reports and evidence templates are in `docs/`. The Sprint 3 test file has been extended, but package installation did not complete in the editing environment. Run `npm ci`, `npm test` and the browser workflow locally before recording any test as passing. Capture genuine screenshots from the running app and complete stakeholder feedback, scope decisions and individual contribution sections with actual group evidence. Do not submit placeholders as completed evidence.
 
+
+## Deploying to Vercel with Supabase
+
+The project has a Vercel Express entry point at `src/index.js` and a frontend build script at `scripts/build.js`.
+
+The dedicated Supabase project uses PostgreSQL. Its migration is stored at `supabase/migrations/20261227000100_hr_profilevault_initial_schema.sql`. Apply it before connecting the application. Application tables have Row Level Security enabled and direct Data API access revoked; the Express server connects using a private server-side Postgres connection.
+
+In Vercel Project Settings → Environment Variables, configure:
+- `DATABASE_URL`: paste the Supabase **Transaction pooler** URI (port 6543) from the Supabase Connect dialog. Use the pooler's displayed host and username, and replace the password placeholder with the database password. Add `sslmode=require`. Store as Sensitive.
+- `VAULT_KEY`: fixed base64-encoded 32-byte key (already provisioned as a Vercel secret for the team demo). Do not rotate it after encrypted values exist.
+- `INITIAL_OFFICER_PASSWORD`, `INITIAL_MANAGER_PASSWORD`, `INITIAL_ADMIN_PASSWORD`: separate 12–72 byte initial demo passwords (already provisioned as Vercel secrets).
+- `SKIP_SCHEMA_INIT=true`: set only after applying the Supabase migration above; the migration creates the production schema.
+- `COOKIE_SECURE=true`, `PGPOOL_MAX=1`.
+
+Redeploy after changing environment variables. The default Vercel filesystem is not durable, so do not use embedded PGlite storage for shared or production use. The current deployment can serve the app, but it is not backed by persistent Supabase data until `DATABASE_URL` is set. Use synthetic records only until that connection is active and verified.
+
+The Vercel project currently uses team authentication protection on its default domains. Users must be authorized through the Vercel team unless that protection is deliberately changed.
