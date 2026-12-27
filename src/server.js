@@ -3,6 +3,7 @@ import { randomBytes, createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { build } from "esbuild";
 import path from "node:path";
+import clientBundle from "./frontend-bundle.js";
 import {
   db,
   initialize,
@@ -562,6 +563,11 @@ app.put("/api/admin/users/:username", allow("Admin"), async (req, res) => {
 app.use("/api", (req, res) =>
   res.status(404).json({ message: "Endpoint not found." }),
 );
+app.get("/app.js", (req, res) => {
+  res.type("application/javascript");
+  if (process.env.VERCEL === "1") return res.send(clientBundle);
+  return res.sendFile(path.resolve("public/app.js"));
+});
 app.use(express.static("public"));
 app.get("/{*route}", (req, res) =>
   res.sendFile(path.resolve("public/index.html")),
